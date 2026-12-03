@@ -1,0 +1,124 @@
+services:
+  # =========================================================================
+  # Base de datos independiente para el Microservicio de Estudiantes
+  # =========================================================================
+  db-estudiantes:
+    image: postgres:16-alpine
+    container_name: xyz-db-estudiantes
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: estudiantes_db
+      POSTGRES_USER: estudiantes_user
+      POSTGRES_PASSWORD: estudiantes_pass
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_estudiantes_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudiantes_user -d estudiantes_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - estudiantes-net
+
+  # =========================================================================
+  # Microservicio de Estudiantes (Puerto 8001)
+  # =========================================================================
+  estudiantes-service:
+    build:
+      context: ./estudiantes-service
+      dockerfile: Dockerfile
+    container_name: xyz-estudiantes-service
+    restart: unless-stopped
+    environment:
+      APP_NAME: "Microservicio de Estudiantes - Universidad Tecnológica XYZ"
+      APP_VERSION: "1.0.0"
+      APP_ENV: "production"
+      DATABASE_URL: "postgresql://estudiantes_user:estudiantes_pass@db-estudiantes:5432/estudiantes_db"
+    ports:
+      - "8001:8001"
+    depends_on:
+      db-estudiantes:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - estudiantes-net
+
+  # =========================================================================
+  # Base de datos independiente para el Microservicio de Cursos
+  # =========================================================================
+  db-cursos:
+    image: postgres:16-alpine
+    container_name: xyz-db-cursos
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cursos_db
+      POSTGRES_USER: cursos_user
+      POSTGRES_PASSWORD: cursos_pass
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_cursos_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cursos_user -d cursos_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cursos-net
+
+  # =========================================================================
+  # Microservicio de Cursos (Puerto 8002)
+  # =========================================================================
+  cursos-service:
+    build:
+      context: ./cursos-service
+      dockerfile: Dockerfile
+    container_name: xyz-cursos-service
+    restart: unless-stopped
+    environment:
+      APP_NAME: "Microservicio de Cursos - Universidad Tecnológica XYZ"
+      APP_VERSION: "1.0.0"
+      APP_ENV: "production"
+      DATABASE_URL: "postgresql://cursos_user:cursos_pass@db-cursos:5432/cursos_db"
+    ports:
+      - "8002:8002"
+    depends_on:
+      db-cursos:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - cursos-net
+
+volumes:
+  postgres_estudiantes_data:
+    driver: local
+  postgres_cursos_data:
+    driver: local
+
+networks:
+  estudiantes-net:
+    driver: bridge
+  cursos-net:
+    driver: bridge
